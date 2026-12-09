@@ -1,0 +1,25 @@
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Modelos baixados, stems intermediários e artefatos de execução
+modelos/
+cache_vocais/
+revisao/
+relatorios/
+backups_tags/
+*.wav
+*.flac
+*.mp3
+*.m4a
+
+# Variáveis de ambiente e sistema
+.env
+.DS_Store
+Thumbs.db
