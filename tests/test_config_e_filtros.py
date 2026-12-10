@@ -1,15 +1,22 @@
-"""Testes da política sem modelos Meta e dos filtros anti-alucinação do Whisper."""
+"""Testes da política sem modelos Meta e do pré-processamento/formatação Qwen3-ASR."""
 
 from __future__ import annotations
 
 import unittest
 
-from extrator_letras.config import resolver_modelo_separacao, resolver_modelo_whisper
+import numpy as np
+
+from extrator_letras.config import (
+    normalizar_idioma_qwen,
+    resolver_modelo_asr,
+    resolver_modelo_dereverb,
+    resolver_modelo_separacao,
+)
 from extrator_letras.transcricao import (
-    SegmentoLetra,
-    filtrar_segmentos,
+    compactar_audio_vocal,
+    formatar_letra_em_versos,
     formatar_timestamp_lrc,
-    montar_texto_e_lrc,
+    segmentar_blocos_vocais,
 )
 
 
@@ -20,7 +27,10 @@ class TestPoliticaSemMeta(unittest.TestCase):
                 resolver_modelo_separacao(proibido)
 
         with self.assertRaises(ValueError):
-            resolver_modelo_whisper("seamless-m4t")
+            resolver_modelo_dereverb("demucs_dereverb")
+
+        with self.assertRaises(ValueError):
+            resolver_modelo_asr("seamless-m4t")
 
     def test_aceita_modelos_permitidos(self) -> None:
         self.assertEqual(
@@ -28,55 +38,51 @@ class TestPoliticaSemMeta(unittest.TestCase):
             "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
         )
         self.assertEqual(
-            resolver_modelo_separacao("mel_band_roformer"),
-            "vocals_mel_band_roformer.ckpt",
+            resolver_modelo_dereverb("uvr_deecho_dereverb"),
+            "UVR-DeEcho-DeReverb.pth",
         )
-        self.assertEqual(resolver_modelo_whisper("large-v3"), "large-v3")
-        self.assertEqual(resolver_modelo_whisper("large-v3-turbo"), "large-v3-turbo")
+        self.assertEqual(resolver_modelo_asr("qwen3-asr-1.7b"), "Qwen/Qwen3-ASR-1.7B")
+        self.assertEqual(resolver_modelo_asr("qwen3-asr-0.6b"), "Qwen/Qwen3-ASR-0.6B")
+
+    def test_normalizar_idioma_qwen(self) -> None:
+        self.assertIsNone(normalizar_idioma_qwen(None))
+        self.assertEqual(normalizar_idioma_qwen("en"), "English")
+        self.assertEqual(normalizar_idioma_qwen("pt"), "Portuguese")
+        self.assertEqual(normalizar_idioma_qwen("Russian"), "Russian")
 
 
-class TestFiltrosTranscricao(unittest.TestCase):
-    def test_remove_alucinacoes_e_loops(self) -> None:
-        brutos = [
-            SegmentoLetra(0.0, 2.0, "Thank you for watching."),
-            SegmentoLetra(2.5, 4.0, "♪"),
-            SegmentoLetra(5.0, 8.0, "Into the golden void"),
-            SegmentoLetra(8.5, 11.0, "Running through the night"),
-            # Loop patológico (>4 repetições consecutivas)
-            SegmentoLetra(12.0, 13.0, "yeah"),
-            SegmentoLetra(13.0, 14.0, "yeah"),
-            SegmentoLetra(14.0, 15.0, "yeah"),
-            SegmentoLetra(15.0, 16.0, "yeah"),
-            SegmentoLetra(16.0, 17.0, "yeah"),
-            SegmentoLetra(17.0, 18.0, "yeah"),
-            # Baixa confiança + alta prob de não-fala
-            SegmentoLetra(20.0, 22.0, "mumble noise", avg_logprob=-1.2, no_speech_prob=0.85),
-            # Nova estrofe após pausa longa
-            SegmentoLetra(30.0, 33.5, "Wake up before the dawn"),
-        ]
-        filtrados = filtrar_segmentos(brutos, max_repeticoes_consecutivas=4)
-        textos = [s.texto for s in filtrados]
+class TestPreprocessamentoEFormatacao(unittest.TestCase):
+    def test_formatar_letra_em_versos(self) -> None:
+        bruto = "Take me down, sister, from the sky. Be my friend, brother! Help me find?"
         self.assertEqual(
-            textos,
-            [
-                "Into the golden void",
-                "Running through the night",
-                "yeah",
-                "yeah",
-                "yeah",
-                "yeah",
-                "Wake up before the dawn",
-            ],
+            formatar_letra_em_versos(bruto),
+            "Take me down, sister, from the sky.\nBe my friend, brother!\nHelp me find?",
         )
-
-        txt, lrc = montar_texto_e_lrc(filtrados, pausa_estrofe_seg=4.0)
-        self.assertIn("yeah\n\nWake up before the dawn", txt)
-        self.assertIn("[00:05.00] Into the golden void", lrc)
-        self.assertIn("[00:30.00] Wake up before the dawn", lrc)
 
     def test_formatar_timestamp_lrc(self) -> None:
         self.assertEqual(formatar_timestamp_lrc(0.0), "[00:00.00]")
         self.assertEqual(formatar_timestamp_lrc(65.42), "[01:05.42]")
+
+    def test_segmentar_e_compactar_blocos_vocais(self) -> None:
+        sr = 16000
+        # 20s silêncio + 10s voz + 15s silêncio + 8s voz + 5s silêncio (total 58s)
+        audio = np.zeros(58 * sr, dtype=np.float32)
+        t1 = np.linspace(0, 10, 10 * sr, dtype=np.float32)
+        audio[20 * sr : 30 * sr] = 0.2 * np.sin(2 * np.pi * 300 * t1)
+        t2 = np.linspace(0, 8, 8 * sr, dtype=np.float32)
+        audio[45 * sr : 53 * sr] = 0.2 * np.sin(2 * np.pi * 300 * t2)
+
+        blocos = segmentar_blocos_vocais(audio, sr=sr)
+        self.assertEqual(len(blocos), 2)
+        self.assertGreaterEqual(blocos[0][0], 19.0)
+        self.assertLessEqual(blocos[0][1], 31.0)
+        self.assertGreaterEqual(blocos[1][0], 44.0)
+        self.assertLessEqual(blocos[1][1], 54.0)
+
+        compacto = compactar_audio_vocal(audio, blocos, sr=sr, silencio_entre_blocos_seg=1.0)
+        dur_compacto = len(compacto) / sr
+        self.assertLess(dur_compacto, 22.0)
+        self.assertGreater(dur_compacto, 18.0)
 
 
 if __name__ == "__main__":

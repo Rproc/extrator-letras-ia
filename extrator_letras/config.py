@@ -1,4 +1,4 @@
-"""Configurações centrais e catálogo de modelos (100% livre de modelos da Meta)."""
+"""Configurações centrais e catálogo de modelos (100% livre de modelos da Meta e sem Whisper)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ DESCS_TXXX_LETRA = {
 
 MARCADOR_INSTRUMENTAL = "[Instrumental]"
 
-# Modelos de isolamento vocal permitidos (zero modelos da Meta — Demucs explicitamente banido)
+# Modelos de isolamento vocal permitidos (zero modelos da Meta — Demucs bloqueado)
 MODELOS_SEPARACAO = {
     "bs_roformer": "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
     "mel_band_roformer": "vocals_mel_band_roformer.ckpt",
@@ -41,15 +41,41 @@ MODELOS_SEPARACAO = {
 }
 MODELO_SEPARACAO_PADRAO = "bs_roformer"
 
+# Modelos de remoção de eco/reverb vocal (zero modelos da Meta)
+MODELOS_DEREVERB = {
+    "uvr_deecho_dereverb": "UVR-DeEcho-DeReverb.pth",
+    "mel_band_dereverb": "dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt",
+    "mel_band_dereverb_echo": "dereverb-echo_mel_band_roformer_sdr_13.4843_v2.ckpt",
+}
+MODELO_DEREVERB_PADRAO = "uvr_deecho_dereverb"
+
+# Modelos de transcrição vocal/musical (Alibaba Qwen3-ASR — Apache 2.0, zero Meta)
+MODELOS_ASR = {
+    "qwen3-asr-1.7b": "Qwen/Qwen3-ASR-1.7B",
+    "qwen3-asr-0.6b": "Qwen/Qwen3-ASR-0.6B",
+}
+MODELO_ASR_PADRAO = "qwen3-asr-1.7b"
+
 TERMOS_PROIBIDOS_META = ("demucs", "htdemucs", "mdx_extra_q", "llama", "wav2vec", "seamless")
 
-# Modelos de transcrição (OpenAI Whisper via SYSTRAN faster-whisper / CTranslate2)
-MODELOS_WHISPER = {
-    "large-v3": "large-v3",
-    "large-v3-turbo": "large-v3-turbo",
-    "medium": "medium",
+# Mapeamento amigável de códigos ISO para os nomes aceitos pelo Qwen3-ASR
+MAPA_IDIOMAS_QWEN = {
+    "en": "English",
+    "pt": "Portuguese",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+    "it": "Italian",
+    "ru": "Russian",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "nl": "Dutch",
+    "sv": "Swedish",
+    "pl": "Polish",
+    "tr": "Turkish",
+    "ar": "Arabic",
 }
-MODELO_WHISPER_PADRAO = "large-v3"
 
 # Caminhos candidatos para o kid3-cli no Windows
 CANDIDATOS_KID3 = [
@@ -58,27 +84,43 @@ CANDIDATOS_KID3 = [
 ]
 
 
-def resolver_modelo_separacao(nome: str) -> str:
-    """Resolve um apelido ou nome de checkpoint, bloqueando modelos da Meta."""
-    chave = nome.strip()
-    lower = chave.lower()
-    if any(termo in lower for termo in TERMOS_PROIBIDOS_META):
-        raise ValueError(
-            f"Modelo '{nome}' bloqueado pela política sem modelos da Meta. "
-            f"Use um dos modelos permitidos: {', '.join(MODELOS_SEPARACAO)}."
-        )
-    return MODELOS_SEPARACAO.get(lower, chave)
-
-
-def resolver_modelo_whisper(nome: str) -> str:
-    """Resolve o nome do modelo Whisper, bloqueando modelos da Meta."""
-    chave = nome.strip()
-    lower = chave.lower()
+def _validar_sem_meta(nome: str) -> None:
+    lower = nome.strip().lower()
     if any(termo in lower for termo in TERMOS_PROIBIDOS_META):
         raise ValueError(
             f"Modelo '{nome}' bloqueado pela política sem modelos da Meta."
         )
-    return MODELOS_WHISPER.get(lower, chave)
+
+
+def resolver_modelo_separacao(nome: str) -> str:
+    """Resolve um apelido ou nome de checkpoint, bloqueando modelos da Meta."""
+    _validar_sem_meta(nome)
+    chave = nome.strip()
+    return MODELOS_SEPARACAO.get(chave.lower(), chave)
+
+
+def resolver_modelo_dereverb(nome: str) -> str:
+    """Resolve um apelido ou checkpoint de De-Reverb, bloqueando modelos da Meta."""
+    _validar_sem_meta(nome)
+    chave = nome.strip()
+    return MODELOS_DEREVERB.get(chave.lower(), chave)
+
+
+def resolver_modelo_asr(nome: str) -> str:
+    """Resolve o modelo Qwen3-ASR, bloqueando modelos da Meta."""
+    _validar_sem_meta(nome)
+    chave = nome.strip()
+    return MODELOS_ASR.get(chave.lower(), chave)
+
+
+def normalizar_idioma_qwen(idioma: str | None) -> str | None:
+    """Converte código ISO ('en', 'pt', 'ru') ou nome completo para o formato do Qwen3-ASR."""
+    if not idioma:
+        return None
+    limpo = idioma.strip()
+    if not limpo:
+        return None
+    return MAPA_IDIOMAS_QWEN.get(limpo.lower(), limpo)
 
 
 def localizar_kid3_cli(caminho_explicito: str | Path | None = None) -> Path | None:

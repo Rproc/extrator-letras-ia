@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""CLI do Extrator de Letras por IA (BS-RoFormer + faster-whisper + kid3-cli)."""
+"""CLI do Extrator de Letras por IA (BS-RoFormer + De-Reverb + Qwen3-ASR + kid3-cli)."""
 
 from __future__ import annotations
 
@@ -20,10 +20,12 @@ from extrator_letras.auditoria import (
 from extrator_letras.busca_online import buscar_lrclib
 from extrator_letras.config import (
     MARCADOR_INSTRUMENTAL,
+    MODELO_ASR_PADRAO,
+    MODELO_DEREVERB_PADRAO,
     MODELO_SEPARACAO_PADRAO,
-    MODELO_WHISPER_PADRAO,
+    MODELOS_ASR,
+    MODELOS_DEREVERB,
     MODELOS_SEPARACAO,
-    MODELOS_WHISPER,
     PASTA_CACHE_VOCAIS_PADRAO,
     PASTA_MODELOS_PADRAO,
     PASTA_RELATORIOS_PADRAO,
@@ -165,8 +167,7 @@ def _selecionar_faixas_para_extracao(args: argparse.Namespace) -> list[Path]:
 
 
 def cmd_extrair(args: argparse.Namespace) -> int:
-    from extrator_letras.separacao import IsoladorVocal
-    from extrator_letras.transcricao import TranscritorVocal
+    from extrator_letras.separacao import IsoladorVocal, criar_dereverb
 
     selecionadas = _selecionar_faixas_para_extracao(args)
     if not selecionadas:
@@ -176,14 +177,20 @@ def cmd_extrair(args: argparse.Namespace) -> int:
     pasta_revisao = Path(args.revisao)
     pasta_modelos = Path(args.modelos)
     pasta_cache = Path(args.cache_vocais)
+    usar_dereverb = (not args.sem_separacao) and (not args.sem_dereverb)
+    backend = args.transcritor.strip().lower()
 
     print(f"Faixas na fila     : {len(selecionadas)}")
     print(f"Isolamento vocal   : {'desativado (áudio cru)' if args.sem_separacao else args.modelo_separacao}")
-    print(f"Transcrição Whisper: {args.modelo_whisper} (dispositivo={args.dispositivo})")
+    print(f"De-Reverb / Echo   : {args.modelo_dereverb if usar_dereverb else 'desativado'}")
+    if backend == "gemini":
+        print(f"Transcritor        : gemini API (modelo={args.modelo_gemini or '.env'}, modo={args.modo})")
+    else:
+        print(f"Transcritor        : qwen local ({args.modelo_asr}, modo={args.modo}, dispositivo={args.dispositivo})")
     print(f"Pasta de revisão   : {pasta_revisao}")
     print("-" * 72)
 
-    # FASE 1: Isolamento vocal em lote (mantém BS-RoFormer em VRAM uma única vez e libera antes do Whisper)
+    # FASE 1: Isolamento vocal em lote (mantém BS-RoFormer em VRAM uma única vez)
     pares_vocal: list[tuple[Path, Path]] = []
     if args.sem_separacao:
         pares_vocal = [(arq, arq) for arq in selecionadas]
@@ -197,7 +204,7 @@ def cmd_extrair(args: argparse.Namespace) -> int:
         try:
             for idx, arq in enumerate(selecionadas, 1):
                 t0 = time.perf_counter()
-                print(f"[1/2 Isolamento {idx}/{len(selecionadas)}] {arq.name} ...", flush=True)
+                print(f"[1/3 Isolamento {idx}/{len(selecionadas)}] {arq.name} ...", flush=True)
                 stem, do_cache = isolador.separar(arq, forcar=args.forcar_separacao)
                 dt = time.perf_counter() - t0
                 origem_str = "cache" if do_cache else f"{dt:.1f}s"
@@ -206,51 +213,96 @@ def cmd_extrair(args: argparse.Namespace) -> int:
         finally:
             isolador.liberar()
 
-    # FASE 2: Transcrição em lote com VRAM livre para o faster-whisper
-    transcritor = TranscritorVocal(
-        modelo=args.modelo_whisper,
-        dispositivo=args.dispositivo,
-        compute_type=args.compute_type,
-        pasta_modelos=pasta_modelos,
-    )
+    # FASE 2: De-Reverb / De-Echo nos vocais isolados
+    if usar_dereverb:
+        pares_secos: list[tuple[Path, Path]] = []
+        dereverb = criar_dereverb(
+            modelo=args.modelo_dereverb,
+            pasta_modelos=pasta_modelos,
+            pasta_cache=pasta_cache,
+            formato_saida="FLAC",
+        )
+        try:
+            for idx, (arq, stem) in enumerate(pares_vocal, 1):
+                t0 = time.perf_counter()
+                print(f"[2/3 De-Reverb {idx}/{len(pares_vocal)}] {arq.name} ...", flush=True)
+                seco, do_cache = dereverb.separar(stem, forcar=args.forcar_separacao)
+                dt = time.perf_counter() - t0
+                origem_str = "cache" if do_cache else f"{dt:.1f}s"
+                print(f"    -> vocal seco ({origem_str}): {seco.name}")
+                pares_secos.append((arq, seco))
+        finally:
+            dereverb.liberar()
+        pares_vocal = pares_secos
+
+    # FASE 3: Transcrição em lote (Qwen3-ASR local OU Gemini API)
+    if backend == "gemini":
+        from extrator_letras.transcricao_gemini import TranscritorGemini
+
+        transcritor = TranscritorGemini(
+            modelo=args.modelo_gemini,
+            env_path=Path(args.env) if args.env else None,
+        )
+        origem_tag = "gemini_api"
+    else:
+        from extrator_letras.transcricao import TranscritorVocal
+
+        transcritor = TranscritorVocal(
+            modelo=args.modelo_asr,
+            dispositivo=args.dispositivo,
+            max_new_tokens=args.max_tokens,
+            pasta_modelos=pasta_modelos,
+        )
+        origem_tag = "qwen3_asr_local"
+
     try:
         for idx, (arq, stem) in enumerate(pares_vocal, 1):
             t0 = time.perf_counter()
-            print(f"[2/2 Transcrição {idx}/{len(pares_vocal)}] {arq.name} ...", flush=True)
-            res = transcritor.transcrever(
-                stem,
-                idioma=args.idioma,
-                usar_vad=args.usar_vad,
-                beam_size=args.beam_size,
-                pausa_estrofe_seg=args.pausa_estrofe,
-            )
-            dt = time.perf_counter() - t0
             info = inspecionar_faixa(arq)
+            print(f"[3/3 Transcrição {idx}/{len(pares_vocal)}] {arq.name} ...", flush=True)
+            if backend == "gemini":
+                res = transcritor.transcrever(
+                    stem,
+                    idioma=args.idioma,
+                    modo=args.modo,
+                    artista=info.artista,
+                    titulo=info.titulo,
+                )
+            else:
+                res = transcritor.transcrever(
+                    stem,
+                    idioma=args.idioma,
+                    modo=args.modo,
+                )
+            dt = time.perf_counter() - t0
             item = salvar_rascunho_revisao(
                 pasta_revisao=pasta_revisao,
                 arquivo_audio=arq,
                 texto=res.texto,
                 lrc=res.lrc,
-                origem="ia_local",
+                origem=origem_tag,
                 extras={
                     "artista": info.artista,
                     "titulo": info.titulo,
                     "idioma_detectado": res.idioma,
-                    "probabilidade_idioma": res.probabilidade_idioma,
                     "duracao_seg": res.duracao_seg,
-                    "segmentos": len(res.segmentos),
+                    "duracao_vocal_seg": res.duracao_vocal_seg,
+                    "blocos_vocais": res.blocos_vocais,
+                    "linhas": len(res.segmentos),
                     "sugestao_instrumental": res.sugestao_instrumental,
                     "modelo_separacao": None if args.sem_separacao else args.modelo_separacao,
-                    "modelo_whisper": res.modelo,
+                    "modelo_dereverb": args.modelo_dereverb if usar_dereverb else None,
+                    "transcritor": backend,
+                    "modelo_asr": res.modelo,
+                    "modo_asr": res.modo,
                     "dispositivo": res.dispositivo,
-                    "compute_type": res.compute_type,
                     "stem_vocal": str(stem),
                 },
                 sobrescrever=args.sobrescrever,
             )
-            aviso = " [ATENÇÃO: sem fala detectada — confira se há vocal baixo]" if res.sugestao_instrumental else ""
+            aviso = " [ATENÇÃO: sem voz detectada — confira se há vocal baixo]" if res.sugestao_instrumental else ""
             print(
-                f"    -> {dt:.1f}s | idioma={res.idioma} ({res.probabilidade_idioma:.0%}) "
+                f"    -> {dt:.1f}s | {res.modelo} | idioma={res.idioma or '?'} | {res.blocos_vocais} estrofes "
                 f"| {len(res.segmentos)} linhas | salvo em {item.txt_path.name}{aviso}"
             )
     finally:
@@ -258,7 +310,7 @@ def cmd_extrair(args: argparse.Namespace) -> int:
 
     print("-" * 72)
     print(f"Rascunhos prontos para revisão em: {pasta_revisao.resolve()}")
-    print("Revise os .txt (usando os .lrc como apoio se quiser) e depois rode: python cli.py gravar --simular")
+    print("Revise os .txt e depois rode: python cli.py gravar --simular")
     return 0
 
 
@@ -328,7 +380,7 @@ def cmd_gravar(args: argparse.Namespace) -> int:
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="extrator-letras",
-        description="Analisador e extrator local de letras de músicas (BS-RoFormer + faster-whisper + kid3-cli).",
+        description="Analisador e extrator local de letras de músicas (BS-RoFormer + De-Reverb + Qwen3-ASR + kid3-cli).",
     )
     sub = ap.add_subparsers(dest="comando", required=True)
 
@@ -355,7 +407,7 @@ def construir_parser() -> argparse.ArgumentParser:
     p_bus.set_defaults(func=cmd_buscar)
 
     # extrair
-    p_ext = sub.add_parser("extrair", help="Isola vocais (BS-RoFormer) e transcreve letras localmente (faster-whisper).")
+    p_ext = sub.add_parser("extrair", help="Isola vocais (BS-RoFormer + De-Reverb) e transcreve via Qwen3-ASR.")
     p_ext.add_argument("alvo", help="Pasta de músicas, arquivo de áudio ou lista (.txt/.csv).")
     p_ext.add_argument("--raiz", help="Pasta raiz para resolver caminhos relativos da lista.")
     p_ext.add_argument("--revisao", default=str(PASTA_REVISAO_PADRAO), help="Pasta de saída dos rascunhos (.txt/.lrc).")
@@ -364,21 +416,46 @@ def construir_parser() -> argparse.ArgumentParser:
     p_ext.add_argument(
         "--modelo-separacao",
         default=MODELO_SEPARACAO_PADRAO,
-        help=f"Modelo de separação vocal (sem Meta): {', '.join(MODELOS_SEPARACAO)} ou nome do checkpoint.",
+        help=f"Modelo de separação vocal (sem Meta): {', '.join(MODELOS_SEPARACAO)} ou checkpoint.",
     )
     p_ext.add_argument(
-        "--modelo-whisper",
-        default=MODELO_WHISPER_PADRAO,
-        help=f"Modelo Whisper: {', '.join(MODELOS_WHISPER)}.",
+        "--modelo-dereverb",
+        default=MODELO_DEREVERB_PADRAO,
+        help=f"Modelo de De-Reverb/De-Echo (sem Meta): {', '.join(MODELOS_DEREVERB)}.",
     )
-    p_ext.add_argument("--dispositivo", choices=("auto", "cuda", "cpu"), default="auto", help="Dispositivo do Whisper.")
-    p_ext.add_argument("--compute-type", default=None, help="Tipo numérico do CTranslate2 (ex.: float16, int8_float16, int8).")
-    p_ext.add_argument("--idioma", default=None, help="Código ISO do idioma (ex.: en, pt, ru). Padrão: detectar automático.")
-    p_ext.add_argument("--beam-size", type=int, default=5, help="Beam size da decodificação Whisper.")
-    p_ext.add_argument("--pausa-estrofe", type=float, default=4.0, help="Pausa em segundos para inserir quebra de estrofe.")
+    p_ext.add_argument(
+        "--transcritor",
+        choices=("qwen", "gemini"),
+        default="qwen",
+        help="Backend de transcrição: 'qwen' (local via Qwen3-ASR, padrão) ou 'gemini' (API via .env).",
+    )
+    p_ext.add_argument(
+        "--modelo-asr",
+        default=MODELO_ASR_PADRAO,
+        help=f"Modelo Qwen3-ASR local (sem Meta): {', '.join(MODELOS_ASR)}.",
+    )
+    p_ext.add_argument(
+        "--modelo-gemini",
+        default=None,
+        help="Sobrescreve GEMINI_MODEL do .env quando --transcritor gemini.",
+    )
+    p_ext.add_argument(
+        "--env",
+        default=None,
+        help="Caminho alternativo para o arquivo .env com API_KEY_1..50 e GEMINI_MODEL.",
+    )
+    p_ext.add_argument(
+        "--modo",
+        choices=("compactado", "blocos", "inteiro"),
+        default="compactado",
+        help="compactado: comprime solos/intros mantendo contexto inteiro (padrão); blocos: gera .lrc; inteiro: sem cortes.",
+    )
+    p_ext.add_argument("--dispositivo", choices=("auto", "cuda", "cpu"), default="auto", help="Dispositivo do Qwen3-ASR.")
+    p_ext.add_argument("--idioma", default=None, help="Idioma opcional (ex.: en, pt, ru, English). Padrão: detectar automático.")
+    p_ext.add_argument("--max-tokens", type=int, default=2048, help="Máximo de tokens gerados por transcrição.")
+    p_ext.add_argument("--sem-dereverb", action="store_true", help="Pula a etapa de De-Reverb após isolar o vocal.")
     p_ext.add_argument("--sem-separacao", action="store_true", help="Transcreve áudio direto sem isolar vocal.")
     p_ext.add_argument("--forcar-separacao", action="store_true", help="Ignora cache de vocal isolado e reprocessa.")
-    p_ext.add_argument("--usar-vad", action="store_true", help="Ativa Silero VAD (útil para fala; desligado por padrão para vocal cantado).")
     p_ext.add_argument("--incluir-com-letra", action="store_true", help="Processa mesmo faixas que já têm letra na tag.")
     p_ext.add_argument("--sobrescrever", action="store_true", help="Sobrescreve rascunhos existentes na pasta de revisão.")
     p_ext.add_argument("--limite", type=int, default=0, help="Processa no máximo N faixas (0 = todas).")

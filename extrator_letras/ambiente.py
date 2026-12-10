@@ -16,11 +16,7 @@ _DLL_HANDLES: list[Any] = []
 
 
 def configurar_dlls_cuda() -> list[str]:
-    """Registra pastas de DLLs CUDA da .venv (torch/lib e nvidia/*/bin) no Windows.
-
-    Necessário para que ctranslate2 (faster-whisper) e onnxruntime-gpu encontrem
-    cublas64_12.dll / cudnn64_9.dll instalados dentro do ambiente virtual.
-    """
+    """Registra pastas de DLLs CUDA da .venv (torch/lib e nvidia/*/bin) no Windows."""
     adicionadas: list[str] = []
     if os.name != "nt":
         return adicionadas
@@ -93,12 +89,20 @@ def diagnosticar_ambiente() -> dict[str, Any]:
         "gpu": {},
     }
 
-    for mod in ("mutagen", "requests", "tqdm", "faster_whisper", "ctranslate2", "onnxruntime", "audio_separator", "torch"):
+    for mod in ("mutagen", "requests", "tqdm", "torch", "transformers", "qwen_asr", "audio_separator", "google.genai", "dotenv"):
         try:
-            m = __import__(mod)
+            m = __import__(mod, fromlist=["__version__"])
             info["pacotes"][mod] = getattr(m, "__version__", "instalado")
         except Exception as exc:
             info["pacotes"][mod] = f"INDISPONÍVEL ({exc.__class__.__name__}: {exc})"
+
+    try:
+        from .transcricao_gemini import carregar_config_gemini
+
+        modelo_g, chaves_g = carregar_config_gemini()
+        info["gemini"] = {"configurado": True, "modelo": modelo_g, "chaves_disponiveis": len(chaves_g)}
+    except Exception:
+        info["gemini"] = {"configurado": False, "chaves_disponiveis": 0}
 
     try:
         import torch
@@ -113,19 +117,5 @@ def diagnosticar_ambiente() -> dict[str, Any]:
             info["gpu"]["compute_capability"] = f"{props.major}.{props.minor}"
     except Exception as exc:
         info["gpu"]["torch_erro"] = str(exc)
-
-    try:
-        import ctranslate2
-
-        info["gpu"]["ctranslate2_cuda_count"] = ctranslate2.get_cuda_device_count()
-    except Exception as exc:
-        info["gpu"]["ctranslate2_erro"] = str(exc)
-
-    try:
-        import onnxruntime as ort
-
-        info["gpu"]["onnx_providers"] = ort.get_available_providers()
-    except Exception as exc:
-        info["gpu"]["onnx_erro"] = str(exc)
 
     return info

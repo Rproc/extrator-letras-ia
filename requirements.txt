@@ -3,11 +3,14 @@ mutagen>=1.47.0
 requests>=2.32.0
 tqdm>=4.66.0
 
-# Transcrição local (OpenAI Whisper via SYSTRAN CTranslate2 — sem modelos Meta)
-faster-whisper>=1.2.0
-onnxruntime-gpu>=1.17.0
+# Transcrição local de vocais/música (Alibaba Qwen3-ASR — Apache 2.0, zero Meta/Whisper)
+qwen-asr>=0.0.6
 
-# Dependências do audio-separator para BS-RoFormer / Mel-Band RoFormer / MDX
+# Backend opcional via API do Gemini (usa chaves do .env, nunca versionado)
+google-genai>=1.0.0
+python-dotenv>=1.0.0
+
+# Dependências do audio-separator para BS-RoFormer / Mel-Band RoFormer / UVR De-Reverb
 # (instale audio-separator com `--no-deps` para evitar o pacote `diffq`, usado apenas no Demucs/Meta)
 audioread>=3.0.0
 audioop-lts>=0.2.1; python_version >= "3.13"
@@ -22,6 +25,8 @@ pydub>=0.25.0
 PyYAML>=6.0.0
 resampy>=0.4.0
 rotary-embedding-torch<0.7.0,>=0.6.1
+samplerate>=0.2.0
 scipy>=1.13.0
 six>=1.16.0
 soundfile>=0.12.0
+soxr>=1.0.0
