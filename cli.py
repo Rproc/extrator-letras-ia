@@ -192,6 +192,7 @@ def cmd_extrair(args: argparse.Namespace) -> int:
 
     # FASE 1: Isolamento vocal em lote (mantém BS-RoFormer em VRAM uma única vez)
     pares_vocal: list[tuple[Path, Path]] = []
+    falhas: list[tuple[str, str]] = []
     if args.sem_separacao:
         pares_vocal = [(arq, arq) for arq in selecionadas]
     else:
@@ -205,16 +206,20 @@ def cmd_extrair(args: argparse.Namespace) -> int:
             for idx, arq in enumerate(selecionadas, 1):
                 t0 = time.perf_counter()
                 print(f"[1/3 Isolamento {idx}/{len(selecionadas)}] {arq.name} ...", flush=True)
-                stem, do_cache = isolador.separar(arq, forcar=args.forcar_separacao)
-                dt = time.perf_counter() - t0
-                origem_str = "cache" if do_cache else f"{dt:.1f}s"
-                print(f"    -> vocal pronto ({origem_str}): {stem.name}")
-                pares_vocal.append((arq, stem))
+                try:
+                    stem, do_cache = isolador.separar(arq, forcar=args.forcar_separacao)
+                    dt = time.perf_counter() - t0
+                    origem_str = "cache" if do_cache else f"{dt:.1f}s"
+                    print(f"    -> vocal pronto ({origem_str}): {stem.name}")
+                    pares_vocal.append((arq, stem))
+                except Exception as exc:
+                    print(f"    -> [ERRO Isolamento] {arq.name}: {exc}")
+                    falhas.append((arq.name, f"isolamento: {exc}"))
         finally:
             isolador.liberar()
 
     # FASE 2: De-Reverb / De-Echo nos vocais isolados
-    if usar_dereverb:
+    if usar_dereverb and pares_vocal:
         pares_secos: list[tuple[Path, Path]] = []
         dereverb = criar_dereverb(
             modelo=args.modelo_dereverb,
@@ -226,16 +231,24 @@ def cmd_extrair(args: argparse.Namespace) -> int:
             for idx, (arq, stem) in enumerate(pares_vocal, 1):
                 t0 = time.perf_counter()
                 print(f"[2/3 De-Reverb {idx}/{len(pares_vocal)}] {arq.name} ...", flush=True)
-                seco, do_cache = dereverb.separar(stem, forcar=args.forcar_separacao)
-                dt = time.perf_counter() - t0
-                origem_str = "cache" if do_cache else f"{dt:.1f}s"
-                print(f"    -> vocal seco ({origem_str}): {seco.name}")
-                pares_secos.append((arq, seco))
+                try:
+                    seco, do_cache = dereverb.separar(stem, forcar=args.forcar_separacao)
+                    dt = time.perf_counter() - t0
+                    origem_str = "cache" if do_cache else f"{dt:.1f}s"
+                    print(f"    -> vocal seco ({origem_str}): {seco.name}")
+                    pares_secos.append((arq, seco))
+                except Exception as exc:
+                    print(f"    -> [ERRO De-Reverb] {arq.name}: {exc}")
+                    falhas.append((arq.name, f"dereverb: {exc}"))
         finally:
             dereverb.liberar()
         pares_vocal = pares_secos
 
     # FASE 3: Transcrição em lote (Qwen3-ASR local OU Gemini API)
+    if not pares_vocal:
+        print("Nenhuma faixa restou para transcrição.")
+        return 1
+
     if backend == "gemini":
         from extrator_letras.transcricao_gemini import TranscritorGemini
 
@@ -260,58 +273,66 @@ def cmd_extrair(args: argparse.Namespace) -> int:
             t0 = time.perf_counter()
             info = inspecionar_faixa(arq)
             print(f"[3/3 Transcrição {idx}/{len(pares_vocal)}] {arq.name} ...", flush=True)
-            if backend == "gemini":
-                res = transcritor.transcrever(
-                    stem,
-                    idioma=args.idioma,
-                    modo=args.modo,
-                    artista=info.artista,
-                    titulo=info.titulo,
+            try:
+                if backend == "gemini":
+                    res = transcritor.transcrever(
+                        stem,
+                        idioma=args.idioma,
+                        modo=args.modo,
+                        artista=info.artista,
+                        titulo=info.titulo,
+                    )
+                else:
+                    res = transcritor.transcrever(
+                        stem,
+                        idioma=args.idioma,
+                        modo=args.modo,
+                    )
+                dt = time.perf_counter() - t0
+                item = salvar_rascunho_revisao(
+                    pasta_revisao=pasta_revisao,
+                    arquivo_audio=arq,
+                    texto=res.texto,
+                    lrc=res.lrc,
+                    origem=origem_tag,
+                    extras={
+                        "artista": info.artista,
+                        "titulo": info.titulo,
+                        "idioma_detectado": res.idioma,
+                        "duracao_seg": res.duracao_seg,
+                        "duracao_vocal_seg": res.duracao_vocal_seg,
+                        "blocos_vocais": res.blocos_vocais,
+                        "linhas": len(res.segmentos),
+                        "sugestao_instrumental": res.sugestao_instrumental,
+                        "modelo_separacao": None if args.sem_separacao else args.modelo_separacao,
+                        "modelo_dereverb": args.modelo_dereverb if usar_dereverb else None,
+                        "transcritor": backend,
+                        "modelo_asr": res.modelo,
+                        "modo_asr": res.modo,
+                        "dispositivo": res.dispositivo,
+                        "stem_vocal": str(stem),
+                    },
+                    sobrescrever=args.sobrescrever,
                 )
-            else:
-                res = transcritor.transcrever(
-                    stem,
-                    idioma=args.idioma,
-                    modo=args.modo,
+                aviso = " [ATENÇÃO: sem voz detectada — confira se há vocal baixo]" if res.sugestao_instrumental else ""
+                print(
+                    f"    -> {dt:.1f}s | {res.modelo} | idioma={res.idioma or '?'} | {res.blocos_vocais} estrofes "
+                    f"| {len(res.segmentos)} linhas | salvo em {item.txt_path.name}{aviso}"
                 )
-            dt = time.perf_counter() - t0
-            item = salvar_rascunho_revisao(
-                pasta_revisao=pasta_revisao,
-                arquivo_audio=arq,
-                texto=res.texto,
-                lrc=res.lrc,
-                origem=origem_tag,
-                extras={
-                    "artista": info.artista,
-                    "titulo": info.titulo,
-                    "idioma_detectado": res.idioma,
-                    "duracao_seg": res.duracao_seg,
-                    "duracao_vocal_seg": res.duracao_vocal_seg,
-                    "blocos_vocais": res.blocos_vocais,
-                    "linhas": len(res.segmentos),
-                    "sugestao_instrumental": res.sugestao_instrumental,
-                    "modelo_separacao": None if args.sem_separacao else args.modelo_separacao,
-                    "modelo_dereverb": args.modelo_dereverb if usar_dereverb else None,
-                    "transcritor": backend,
-                    "modelo_asr": res.modelo,
-                    "modo_asr": res.modo,
-                    "dispositivo": res.dispositivo,
-                    "stem_vocal": str(stem),
-                },
-                sobrescrever=args.sobrescrever,
-            )
-            aviso = " [ATENÇÃO: sem voz detectada — confira se há vocal baixo]" if res.sugestao_instrumental else ""
-            print(
-                f"    -> {dt:.1f}s | {res.modelo} | idioma={res.idioma or '?'} | {res.blocos_vocais} estrofes "
-                f"| {len(res.segmentos)} linhas | salvo em {item.txt_path.name}{aviso}"
-            )
+            except Exception as exc:
+                print(f"    -> [ERRO Transcrição] {arq.name}: {exc}")
+                falhas.append((arq.name, f"transcricao: {exc}"))
     finally:
         transcritor.liberar()
 
     print("-" * 72)
+    if falhas:
+        print(f"Atenção: {len(falhas)} faixa(s) falharam:")
+        for nome_f, mot in falhas:
+            print(f"  - {nome_f}: {mot}")
     print(f"Rascunhos prontos para revisão em: {pasta_revisao.resolve()}")
     print("Revise os .txt e depois rode: python cli.py gravar --simular")
-    return 0
+    return 1 if falhas else 0
 
 
 def cmd_gravar(args: argparse.Namespace) -> int:

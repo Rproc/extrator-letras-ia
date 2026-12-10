@@ -12,6 +12,7 @@ __pycache__/
 modelos/
 cache_vocais/
 revisao/
+revisao_hydrogen/
 relatorios/
 backups_tags/
 *.wav
