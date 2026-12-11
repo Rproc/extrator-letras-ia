@@ -50,8 +50,8 @@
 
 ### [gaf - What If.txt](revisao/gaf%20-%20What%20If.txt) ([Hydrogen](revisao_hydrogen/gaf%20-%20What%20If.txt))
 - **Diffs (`Hydrogen → Final`):**
-  - `You are alone` (5x) → **`You are my home`** (5x — sílaba `my` audível em todas as estrofes, espelhando `You are my truth`).
-- **Ponto para conferir:** palavra final do 1º verso (`You are my home` vs. `You are my own` / `You are my love`).
+  - `You are alone` (5x) → **`You are my heart`** (5x — confirmado em double-check auditivo no vocal pré e pós-De-Reverb: vogal aberta `/ɑː/` + `/r/` sem fechamento `/m/`, fechando com `From inside`).
+- **Dúvidas:** Resolvida pelo usuário.
 
 ### [Fluidage - Harvester III - No Return Home.txt](revisao/Fluidage%20-%20Harvester%20III%20-%20No%20Return%20Home.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20Harvester%20III%20-%20No%20Return%20Home.txt))
 - **Diffs (`Hydrogen → Final`):**
