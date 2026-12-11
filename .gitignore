@@ -8,11 +8,11 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 
-# Modelos baixados, stems intermediários e artefatos de execução
+# Modelos baixados, stems intermediários e metadados locais de máquina
 modelos/
 cache_vocais/
-revisao/
-revisao_hydrogen/
+revisao/*.meta.json
+revisao/*.lrc
 relatorios/
 backups_tags/
 *.wav
