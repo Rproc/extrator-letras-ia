@@ -91,8 +91,12 @@
 - **Trechos para ouvir:** linha 3 (`drained` vs. `dried` / `traced from the bone`), linhas 5/24/33 (`It's so on the air` vs. `all` / `song` / `soul on the air`), refrão (`I fought the end` vs. `I fight the end`), linhas 14–15 (`Watch it fall, they're all alone`), linha 31 (`living` vs. `leaving in the river`).
 
 ### [VYMAANIKA - Golden Void.txt](revisao/VYMAANIKA%20-%20Golden%20Void.txt) ([Hydrogen](revisao_hydrogen/VYMAANIKA%20-%20Golden%20Void.txt))
-- **Mantido Hydrogen como base** (sem alucinações), mas com muitas camadas corais reverberadas.
-- **Trechos para ouvir:** `Open inside` (vs. `Open the sky` / `sun`), `Believe again` (vs. `We live again`), `We've evolved` (vs. `We evolve`), `We've come far`, `Reflect the stars`, `I'm falling / Into the void` (vs. `Into the gold`).
+- **Revisão final confirmada pelo usuário (com áudio desacelerado em 0.50x/0.25x):**
+  - `Open inside` (2x) → **`Open the sun`** (2x)
+  - `Believe again` (2x) → **`We live again`** (2x)
+  - `We've evolved` (2x) → **`We evolved`** (2x)
+  - Confirmados `We've come far` e `Reflect the stars`.
+- **Dúvidas:** Resolvidas pelo usuário.
 
 ---
 
