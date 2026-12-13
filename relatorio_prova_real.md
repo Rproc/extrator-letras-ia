@@ -83,8 +83,8 @@
 - **Trechos para ouvir:** `A quiet but skilled` (vs. `Acquired`), `I add this work`, `Ignorance has been`, `False stripe and script` (vs. `False ripe`), `Surfing the gain` (vs. `game`), `Favor of mine` (vs. `Neighbor of mine`), `Broaching my head` (vs. `Poaching` / `Approaching`).
 
 ### [Fluidage - Harvester II - Progress.txt](revisao/Fluidage%20-%20Harvester%20II%20-%20Progress.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20Harvester%20II%20-%20Progress.txt))
-- **Correção já aplicada:** `Devil my care` → **`Devil may care`**.
-- **Trechos para ouvir:** linha 2 (`talking home` vs. `docking home` / `darkened hole`), linha 8 (`Devil may care` vs. `Devil my care`), linha 10 (`right in the side` vs. `right in the sight` / `ride in the side`).
+- **Correções confirmadas pelo usuário:** `talking home` → **`docking home`** (linha 2) e `Devil my care` → **`Devil may care`** (linha 8 — expressão idiomática, cantada com vogal aberta soando próxima de *"mai"*).
+- **Trecho restante (opcional):** linha 10 (`right in the side` vs. `right in the sight` / `ride in the side`).
 
 ### [gaf - Andromeda.txt](revisao/gaf%20-%20Andromeda.txt) ([Hydrogen](revisao_hydrogen/gaf%20-%20Andromeda.txt))
 - **Mantido Hydrogen como base**, mas com vocal bem sussurrado e sotaque espanhol.
