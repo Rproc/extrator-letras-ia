@@ -20,11 +20,14 @@
 ## 1. Faixas Corrigidas na Prova Real (6)
 
 ### [Fluidage - Always Thought You Were Mine.txt](revisao/Fluidage%20-%20Always%20Thought%20You%20Were%20Mine.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20Always%20Thought%20You%20Were%20Mine.txt))
-- **Diffs (`Hydrogen → Final`):**
+- **Diffs finais (confirmados com áudio desacelerado em 0.50x/0.25x):**
   - `Matches hung the feeling` → **`Matches hug the feeling`**
   - Removido o `I` inicial não cantado nos refrões (`I always thought...` → **`Always thought...`**, alinhado ao título); 2º refrão sem `that` (`Always thought you'd be mine`).
+  - `Blue` (2x) → **`Below`** (2x — duas sílabas terminando em `/oʊ/` no 2º refrão e coerente com a temática espacial/fora do corpo).
+  - `Cars travel` confirmado (sem `/l/`).
+  - `Life is straining` → **`Life is spraining`** (`/p/` nítido após `/s/` em 0.50x).
   - `Lead the body, feel rebirth` → **`Leave the body, feel rebirth`**
-- **Pontos opcionais:** `Matches hug` vs. `hung`; `Blue` vs. `alone`/`low`; `Cars travel` vs. `Calls travel`; `Life is straining` vs. `draining`.
+- **Dúvidas:** Resolvidas pelo usuário.
 
 ### [Fluidage - Carriers of the Beam Part 1.txt](revisao/Fluidage%20-%20Carriers%20of%20the%20Beam%20Part%201.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20Carriers%20of%20the%20Beam%20Part%201.txt))
 - **Diffs (`Hydrogen → Final`):**
