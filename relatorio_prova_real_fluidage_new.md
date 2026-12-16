@@ -33,12 +33,14 @@
 - **Diffs (`Hydrogen → Final`):**
   - `They took all the life and love` → **`They took all the life in us`**
   - `Into ash` → **`Into ashes`**
-- **Pontos opcionais:** `Holding my head` vs. `hand`; `buried in the coal / Coal from hell` vs. `cold`.
+- **Dúvidas:** Confirmada OK pelo usuário.
 
 ### [Fluidage - Fills My Head.txt](revisao/Fluidage%20-%20Fills%20My%20Head.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20Fills%20My%20Head.txt))
-- **Diffs (`Hydrogen → Final`):**
+- **Diffs finais (confirmados pelo usuário):**
+  - `I'm strong` → **`Mmm, strong`**
   - `Stolen, ripped again` → **`Stoned and ripped again`**
-- **Pontos opcionais:** `I'm strong` vs. `Mmm, strong`; `Oh to burn away` vs. `Hard/Or to burn away`; `What's in life` vs. `light`/`line`.
+  - Confirmados `Oh to burn away` e `What's in life`.
+- **Dúvidas:** Resolvidas pelo usuário.
 
 ### [Fluidage - Harvester IV.txt](revisao/Fluidage%20-%20Harvester%20IV.txt) e [Fluidage - I Ride The Weedharvester Thru Mars, Pt. 4.txt](revisao/Fluidage%20-%20I%20Ride%20The%20Weedharvester%20Thru%20Mars%2C%20Pt.%204.txt)
 - *(Mesma gravação vocal bit a bit — versão unificada salva nos dois arquivos.)*
