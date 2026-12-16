@@ -54,11 +54,12 @@
 - **Dúvidas:** Confirmada OK pelo usuário (mantido `They're coming from the plan`, `A show has been made` / `The show is heading for Earth` e `You were in her mind`).
 
 ### [Fluidage - SSLS 101.txt](revisao/Fluidage%20-%20SSLS%20101.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20SSLS%20101.txt))
-- **Diffs (`Hydrogen → Final`):**
+- **Diffs finais (confirmados pelo usuário com áudio desacelerado em 0.50x):**
   - `Turn lost in what I see` → **`I turn lost in what I see`**
-  - `Boy, is life so cold` → **`Boy, it is not so cold`**
-  - 1ª e 4ª repetições de `Soon a life is born` → **`Soon a life is torn`** *(padrão audível `torn / born / born / torn`)*
-- **Pontos para conferir:** `Guiding me to warm / trust the warm` vs. `war`/`one`; `Boy, it is not so cold` vs. `Void is not so cold`; `I slip back in the shade` vs. `step`/`stick`; `Hear them calling` vs. `Yeah, they're calling`.
+  - `Boy, is life so cold` → **`Void is not so cold`** (`/v/` + `/d/` nítidos em 0.50x)
+  - 1ª e 4ª repetições de `Soon a life is born` → **`Soon a life is torn`**
+  - Final: `Hear them calling` (2x) → **`Yeah, they're calling`** (2x)
+- **Dúvidas:** Resolvidas pelo usuário.
 
 ---
 
