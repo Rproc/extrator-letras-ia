@@ -51,7 +51,7 @@
   - `It's this feeling` → **`Is this feeling`**
   - `You were never mine` (no rascunho de `Pt. 4`) → **`You were in her mind`** *(sem som de `/v/` no áudio)*
   - Fraseado separado em `Souls I don't know` / `Am I going home`.
-- **Pontos para conferir:** `A show has been made` / `The show is heading for Earth` (`show` vs. `shell`/`ship`); `They're coming from the plan` (`plan` vs. `plain`); `You were in her mind` vs. `You were never mine`.
+- **Dúvidas:** Confirmada OK pelo usuário (mantido `They're coming from the plan`, `A show has been made` / `The show is heading for Earth` e `You were in her mind`).
 
 ### [Fluidage - SSLS 101.txt](revisao/Fluidage%20-%20SSLS%20101.txt) ([Hydrogen](revisao_hydrogen/Fluidage%20-%20SSLS%20101.txt))
 - **Diffs (`Hydrogen → Final`):**
